@@ -54,3 +54,12 @@ Table Schema
 * l3_cache - VARCHAR(255) - L3 cache
 * machine_name - VARCHAR(255) - Machine name
 * packages - INT(11) - Number of packages
+
+## Optional links and caching
+
+| Setting | Env | Default |
+|---------|-----|---------|
+| Local Apple image cache under `public/` | `IMAGE_CACHE` | `false` |
+| `mactracker://` model links | `MACTRACKER_LINKS` | `false` |
+
+Device colour swatch is shown only when the optional `ibridge` module has provided colour data; the machine module does not require `ibridge`.

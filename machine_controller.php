@@ -653,7 +653,8 @@ class Machine_controller extends Module_controller
         }
 
         $obj->view('json', array('msg' => array(
-            'image_cache' => env('IMAGE_CACHE', false)
+            'image_cache' => conf('image_cache', false),
+            'mactracker_links' => conf('mactracker_links', false),
         )));
     }
 

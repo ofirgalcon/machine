@@ -6,11 +6,11 @@ return [
   | Machine Module
   |===============================================
   |
-  | By default, machine module will not cache device images locally.
-  | To enable caching and save images from Apple locally,
-  | set `image_cache` to true.
+  | image_cache: cache Apple device images under public/ (default off).
+  | mactracker_links: show mactracker:// model links (default off).
   |
   */
 
   'image_cache' => env('IMAGE_CACHE', false),
-]; 
+  'mactracker_links' => env('MACTRACKER_LINKS', false),
+];

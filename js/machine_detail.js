@@ -17,33 +17,40 @@ $(document).on('appReady appUpdate', function(e, lang) {
                 text: mmodel
             }));
 
-        // Handle machine description and Mactracker linking
+        // Optional Mactracker deep links (off by default; see config mactracker_links)
         var mdesc = $('.machine-machine_desc:first').text().trim();
-        var displayText = mdesc.length > 38 ? mdesc.slice(0, 37) + '…' : mdesc;
-
-        // Cache Mactracker data to avoid repeated fetches
-        if (!window.mactracker_data) {
-            // Get data from server
-            $.getJSON(appUrl + '/module/machine/get_mactracker_data', function(response) {
-                if (response.error) {
-                    console.error('Error loading Mactracker data:', response.error);
+        function loadMactrackerIfEnabled() {
+            $.getJSON(appUrl + '/module/machine/get_config', function(cfg) {
+                var msg = (cfg && cfg.msg) ? cfg.msg : cfg;
+                if (!msg || !msg.mactracker_links) {
                     return;
                 }
-
-                // Create lookup map for faster access
-                window.mactracker_data = {};
-                // Process the YAML data
-                for (const [modelName, data] of Object.entries(response.data)) {
-                    if (data && data.MactrackerUUID) {
-                        window.mactracker_data[modelName.trim()] = data.MactrackerUUID.trim();
-                    }
+                if (!window.mactracker_data) {
+                    $.getJSON(appUrl + '/module/machine/get_mactracker_data', function(response) {
+                        if (response.error) {
+                            console.error('Error loading Mactracker data:', response.error);
+                            return;
+                        }
+                        window.mactracker_data = {};
+                        for (const [modelName, data] of Object.entries(response.data || {})) {
+                            if (data && data.MactrackerUUID) {
+                                window.mactracker_data[modelName.trim()] = data.MactrackerUUID.trim();
+                            }
+                        }
+                        updateMactrackerLink(mdesc);
+                    }).fail(function(jqXHR, textStatus, errorThrown) {
+                        console.error('Error loading Mactracker data:', errorThrown);
+                    });
+                } else {
+                    updateMactrackerLink(mdesc);
                 }
-                updateMactrackerLink(mdesc);
-            }).fail(function(jqXHR, textStatus, errorThrown) {
-                console.error('Error loading Mactracker data:', errorThrown);
             });
-        } else {
-            updateMactrackerLink(mdesc);
+        }
+        loadMactrackerIfEnabled();
+
+        // Hide model-desc refresh on Apple Silicon (matches tip behaviour)
+        if (data.cpu_arch == 'arm64') {
+            $('.machine-refresh-desc').addClass('hidden');
         }
 
         // Set computer name with tooltip
