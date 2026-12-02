@@ -1,32 +1,25 @@
 Machine module
 ==============
 
-The Machine module provides information about the hardware of the Mac, including the model, serial number, and hardware details with links to https:www.everymac.com and <https://www.mactracker.ca>. It also handles device image caching functionality. Device enclosure color and color-specific Find My images are owned by the optional iBridge module (self-contained there).
+The Machine module provides information about the hardware of the Mac, including the model, serial number, and hardware details with links to https://www.everymac.com and <https://www.mactracker.ca>. Device enclosure color and color-specific Find My images are owned by the optional iBridge module (self-contained there).
 
 ![Machine Module](machine_mod.png)
 
 Configuration
 -------------
 
-By default the Machine module will NOT cache device images locally. To enable the cache edit .env. The web server should have write access to /public.
-Setting `IMAGE_CACHE` to `FALSE` will load images directly from Apple's servers. Setting it to `TRUE` will enable the local cache.
+Optional Mactracker deep links are **off by default**. Enable with:
 
 ```
-IMAGE_CACHE=TRUE
+MACTRACKER_LINKS=TRUE
 ```
+
+Model icons use `img_url` from the machine table when present, otherwise Apple’s Find My / support image URLs (no local `public/` image cache).
 
 Admin Page
 ----------
 
-The Machine module includes an admin page that allows administrators to manage device image and Mactracker caching settings. The admin page can be accessed through the MunkiReport admin menu.
-
-The Mactracker cache enables direct model lookup in the Mactracker app.
-
-Features available on the admin page include:
-
-* Monitoring cache storage usage
-* Clearing the image cache
-* Refreshing Mactracker data
+The Machine module includes an admin page for Mactracker dataset status (DB `cache` table + bundled `mactracker.yml` fallback), similar to supported_os / firmware.
 
 To access the admin page, navigate to Admin → Machine in the MunkiReport interface.
 
@@ -55,11 +48,10 @@ Table Schema
 * machine_name - VARCHAR(255) - Machine name
 * packages - INT(11) - Number of packages
 
-## Optional links and caching
+## Optional links
 
 | Setting | Env | Default |
 |---------|-----|---------|
-| Local Apple image cache under `public/` | `IMAGE_CACHE` | `false` |
 | `mactracker://` model links | `MACTRACKER_LINKS` | `false` |
 
 This module does not call or require the optional `ibridge` module. Colored Find My art / enclosure color UI lives in iBridge.
