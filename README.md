@@ -1,7 +1,7 @@
 Machine module
 ==============
 
-The Machine module provides information about the hardware of the Mac, including the model, serial number, and hardware details with links to https:www.everymac.com and <https://www.mactracker.ca>. It also handles device image caching functionality. If the ibridge module is installed, it also displays the device color and relevant device image.
+The Machine module provides information about the hardware of the Mac, including the model, serial number, and hardware details with links to https:www.everymac.com and <https://www.mactracker.ca>. It also handles device image caching functionality. Device enclosure color and color-specific Find My images are owned by the optional iBridge module (self-contained there).
 
 ![Machine Module](machine_mod.png)
 
@@ -62,4 +62,4 @@ Table Schema
 | Local Apple image cache under `public/` | `IMAGE_CACHE` | `false` |
 | `mactracker://` model links | `MACTRACKER_LINKS` | `false` |
 
-Device colour swatch is shown only when the optional `ibridge` module has provided colour data; the machine module does not require `ibridge`.
+This module does not call or require the optional `ibridge` module. Colored Find My art / enclosure color UI lives in iBridge.
