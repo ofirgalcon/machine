@@ -27,7 +27,3 @@ table:
     i18n_header: machine.rom_version 
   - column: machine.cpu 
     i18n_header: cpu.cpu
-  - column: reportdata.timestamp
-    i18n_header: listing.checkin
-    formatter: timestampToMoment   
-    sort: desc

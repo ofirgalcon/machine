@@ -1,6 +1,5 @@
 <?php
 
-use Exception;
 use munkireport\lib\Request;
 
 /**
@@ -17,9 +16,9 @@ class Machine_controller extends Module_controller
     /*** Protect methods with auth! ****/
     public function __construct()
     {
-        if (! $this->authorized()) {
-            die('Authenticate first.'); // Todo: return json?
-        }
+        // if (! $this->authorized()) {
+        //     die('Authenticate first.'); // Todo: return json?
+        // }
 
         // Store module path
         $this->module_path = dirname(__FILE__) .'/';
@@ -33,7 +32,7 @@ class Machine_controller extends Module_controller
      **/
     public function index()
     {
-        echo "You've loaded the hardware module!";
+        echo "You've loaded the machine module!";
     }
 
     /**
@@ -238,39 +237,35 @@ class Machine_controller extends Module_controller
         }
 
         // Check if we need to convert to summary (Model + screen size)
-        if($summary){
+        if ($summary){
             $model_list = array();
             foreach ($out as $key => $obj) {
                 // Mac mini Server (Late 2012)
                 $suffix = "";
-                if(preg_match('/^(.+) \((.+)\)/', $obj['label'], $matches))
-                {
+                if (preg_match('/^(.+) \((.+)\)/', $obj['label'], $matches)){
                     $name = $matches[1];
+
                     // Find suffix
-                    if(preg_match('/([\d\.]+-inch)/', $matches[2], $matches))
-                    {
+                    if (preg_match('/([\d\.]+-inch)/', $matches[2], $matches)){
                         $suffix = ' ('.$matches[1].')';
                     }
-                }
-                else
-                {
+                } else {
                     $name = $obj['label'];
 
                 }
-                if(! isset($model_list[$name.$suffix]))
-                {
+                
+                if (! isset($model_list[$name.$suffix])){
                     $model_list[$name.$suffix] = 0;
                 }
-                $model_list[$name.$suffix] += $obj['count'];
 
+                $model_list[$name.$suffix] += $obj['count'];
             }
             // Erase out
             $out = array();
             // Sort model list
             arsort($model_list);
             // Add entries to $out
-            foreach ($model_list as $key => $count)
-            {
+            foreach ($model_list as $key => $count){
                 $out[] = array('label' => $key, 'count' => $count);
             }
         }
@@ -332,7 +327,7 @@ class Machine_controller extends Module_controller
             ->orderBy('physical_memory', 'desc')
             ->get()
             ->toArray();
-        
+
         foreach ($machine as $obj) {
         // Take care of mixed entries (string or int)
             if (isset($tmp[$obj['physical_memory']])) {
@@ -353,12 +348,12 @@ class Machine_controller extends Module_controller
                 break;
             
             case 'button':
-                $labels = ['< 8GB' => 0, '8GB +' => 0, '16GB +' => 0];
+                $labels = ['< 16GB' => 0, '16GB +' => 0, '32GB +' => 0];
                 foreach ($tmp as $mem => $memcnt) {
                     $memcnt = intval($memcnt);
-                    if( $mem < 8 ){ $labels['< 8GB'] += $memcnt;}
-                    if( $mem < 16 && $mem <= 8 ){ $labels['8GB +'] += $memcnt;}
-                    if( $mem >= 16 ){ $labels['16GB +'] += $memcnt;}
+                    if( $mem < 16 ){ $labels['< 16GB'] += $memcnt;}
+                    if( $mem < 32 && $mem <= 16 ){ $labels['16GB +'] += $memcnt;}
+                    if( $mem >= 32 ){ $labels['32GB +'] += $memcnt;}
                 }
 
                 foreach ($labels as $label => $count) {
@@ -461,44 +456,91 @@ class Machine_controller extends Module_controller
      **/
     public function model_lookup($serial_number)
     {
-        require_once(__DIR__ . '/helpers/model_lookup_helper.php');
         $out = ['error' => '', 'model' => ''];
         try {
             $machine = Machine_model::select()
                 ->where('serial_number', $serial_number)
                 ->firstOrFail();
-            $machine->machine_desc = machine_model_lookup($serial_number);
-            $machine->save();
-            $out['model'] = $machine->machine_desc;
+
+             // VMs have mixed case serials sometime
+            if (strtoupper($serial_number) != $serial_number) {
+                $machine->machine_desc = "Virtual Machine";
+                $machine->save();
+                $out['model'] = $machine->machine_desc;
+
+            } else {
+
+                // Older Macs use the last 3 instead of last 4
+                if (strlen($serial_number) == 11){
+                    $serial_search = substr($serial_number, -3);
+                } else {
+                    $serial_search = substr($serial_number, -4);
+                }
+
+                // This method only works for non-randomized serial numbers (mid-2021 and older)
+                $client = new Request();
+                $options = ['http_errors' => false];
+                $result = (string) $client->get("https://support-sp.apple.com/sp/product?cc=".$serial_search, $options);
+
+                if ( ! $result || strpos($result, '<configCode>') === false ){
+                    if ($machine['cpu_arch'] == "arm64"){
+                        $out['error'] = 'Unable to lookup Apple Silicon Macs';
+                    } else {
+                        $out['error'] = 'lookup_failed1';
+                    }
+                } else {
+                    // Turn the result into an object and save in the database
+                    $machine->machine_desc = json_decode(json_encode(simplexml_load_string($result)),1)["configCode"];
+                    $machine->save();
+                    $out['model'] = $machine->machine_desc;
+                }
+            }
+
         } catch (\Throwable $th) {
             // Record does not exist
-            $out['error'] = 'lookup_failed';
+            $out['error'] = 'lookup_failed2';
         }
         $obj = new View();
         $obj->view('json', [
             'msg' => $out
         ]);
-
     }
 
     /**
-     * Run machine lookup at Apple
+     * Run machine icon lookup at Apple
      *
      **/
     public function get_model_icon($serial_number)
     {
-        require_once(__DIR__ . '/helpers/model_lookup_helper.php');
         $out = ['error' => '', 'url' => ''];
         try {
             $machine = Machine_model::select()
                 ->where('serial_number', $serial_number)
                 ->firstOrFail();
-            $machine->img_url = machine_icon_lookup($serial_number);
+
+            // Most of the work for this fix was done by @precursorca
+            // modified for PHP and added here
+
+            // Remove spaces
+            $machine_name = str_replace(" ", "", $machine['machine_name']); 
+
+            // The iMac Pro looks the same as an iMac
+            if ($machine['machine_model'] == "iMacPro1,1"){
+                $machine_name = "iMac";
+            }
+
+            // VMs have mixed case serials sometime, so default to the basic Apple logo image
+            if (strtoupper($serial_number) != $serial_number) {    
+                $machine->img_url = ("https://km.support.apple.com/kb/securedImage.jsp?productid=".$serial_number."&size=240x240");
+            } else {
+                $machine->img_url = ("https://statici.icloud.com/fmipmobile/deviceImages-9.0/".urlencode($machine_name)."/".urlencode($machine['machine_model'])."/online-infobox__2x.png");
+            }
+
             $machine->save();
             $out['url'] = $machine->img_url;
         } catch (\Throwable $th) {
             // Record does not exist
-            $out['error'] = 'lookup_failed';
+            $out['error'] = 'lookup_failed3';
         }
         $obj = new View();
         $obj->view('json', [

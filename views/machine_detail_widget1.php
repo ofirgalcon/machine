@@ -36,15 +36,21 @@
     }
 
     // Initialize image loading when document is ready.
-    // Self-contained: do not call optional modules (e.g. iBridge) for color/images.
-    // Colored Find My art is applied by the iBridge tab when that module is present.
+    // Self-contained: use machine.img_url from this module's report (no optional-module calls).
+    // Colored Find My art remains owned by the iBridge tab when that module is present.
     $(document).ready(function() {
         $.getJSON(appUrl + '/module/machine/report/' + serialNumber, function(machineData) {
             if (machineData && machineData.machine_desc) {
                 var desc = String(machineData.machine_desc).split(' (')[0];
                 $('.machine-machine_desc .model-text').text(desc);
             }
-            loadFallbackImage();
+
+            if (machineData && machineData.img_url) {
+                $('#apple_hardware_icon').attr('src', machineData.img_url);
+                imageLoaded = true;
+            } else {
+                loadFallbackImage();
+            }
         }).fail(function() {
             loadFallbackImage();
         });
