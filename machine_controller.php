@@ -405,11 +405,6 @@ class Machine_controller extends Module_controller
     public function get_config()
     {
         $obj = new View();
-        
-        if (! $this->authorized()) {
-            $obj->view('json', array('msg' => 'Not authorized'));
-            return;
-        }
 
         $obj->view('json', array('msg' => array(
             'mactracker_links' => conf('mactracker_links', false),
@@ -493,11 +488,6 @@ class Machine_controller extends Module_controller
 
     public function get_mactracker_info()
     {
-        if (!$this->authorized()) {
-            http_response_code(401);
-            die(json_encode(['success' => false, 'error' => 'Unauthorized']));
-        }
-
         // Get cache info from database
         $last_update = munkireport\models\Cache::select('value')
             ->where('module', 'mactracker')
@@ -531,11 +521,6 @@ class Machine_controller extends Module_controller
 
     public function refresh_mactracker()
     {
-        if (!$this->authorized()) {
-            http_response_code(401);
-            die(json_encode(['success' => false, 'error' => 'Unauthorized']));
-        }
-
         try {
             // Get YAML from GitHub repo
             $web_request = new Request();
