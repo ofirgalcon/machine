@@ -1,59 +1,21 @@
-$(document).on('appReady appUpdate', function(e, lang) {
+$(document).on('appReady ', function(e, lang) {
 
-    $.getJSON(appUrl + '/module/machine/report/' + serialNumber, function(data) {
+    $.getJSON( appUrl + '/module/machine/report/' + serialNumber, function( data ) {
+
         // Set properties based on class
-        $.each(data, function(prop, val) {
+        $.each(data, function(prop, val){
             $('.machine-'+prop).text(val);
         });
 
-        // Convert computer_model to link to everymac.com
+        // Convert computer_model to link to everymac.com TODO: make this optional/configurable
         var mmodel = $('.machine-machine_model').text();
         $('.machine-machine_model')
-            .html($('<a>', {
-                target: '_blank',
-                href: 'https://www.everymac.com/ultimate-mac-lookup/?search_keywords=' + mmodel,
-                title: 'Open this model on everymac.com',
-                class: 'btn btn-default btn-sm',
-                text: mmodel
-            }));
+            .html($('<a target="_blank">')
+                .attr('href', "https://www.everymac.com/ultimate-mac-lookup/?search_keywords="+mmodel)
+                .text(mmodel)
+            );
 
-        // Optional Mactracker deep links (off by default; see config mactracker_links)
-        var mdesc = $('.machine-machine_desc:first').text().trim();
-        function loadMactrackerIfEnabled() {
-            $.getJSON(appUrl + '/module/machine/get_config', function(cfg) {
-                var msg = (cfg && cfg.msg) ? cfg.msg : cfg;
-                if (!msg || !msg.mactracker_links) {
-                    return;
-                }
-                if (!window.mactracker_data) {
-                    $.getJSON(appUrl + '/module/machine/get_mactracker_data', function(response) {
-                        if (response.error) {
-                            console.error('Error loading Mactracker data:', response.error);
-                            return;
-                        }
-                        window.mactracker_data = {};
-                        for (const [modelName, data] of Object.entries(response.data || {})) {
-                            if (data && data.MactrackerUUID) {
-                                window.mactracker_data[modelName.trim()] = data.MactrackerUUID.trim();
-                            }
-                        }
-                        updateMactrackerLink(mdesc);
-                    }).fail(function(jqXHR, textStatus, errorThrown) {
-                        console.error('Error loading Mactracker data:', errorThrown);
-                    });
-                } else {
-                    updateMactrackerLink(mdesc);
-                }
-            });
-        }
-        loadMactrackerIfEnabled();
-
-        // Hide model-desc refresh on Apple Silicon (matches tip behaviour)
-        if (data.cpu_arch == 'arm64') {
-            $('.machine-refresh-desc').addClass('hidden');
-        }
-
-        // Set computer name with tooltip
+        // Set computer name value and title
         $('.mr-computer_name_input')
             .val(data.computer_name)
             .attr('title', data.computer_name)
@@ -63,53 +25,31 @@ $(document).on('appReady appUpdate', function(e, lang) {
         // Format OS Version
         $('.machine-os_version').text(mr.integerToVersion(data.os_version));
 
-        // Format uptime
-        if (data.uptime > 0) {
+        // Uptime
+        if(data.uptime > 0){
             var uptime = moment((data.timestamp - data.uptime) * 1000);
-            $('.machine-uptime').html(
-                $('<time>', {
-                    title: i18n.t('boot_time') + ': ' + uptime.format('LLLL'),
-                    text: uptime.fromNow(true)
-                })
-            );
+            $('.machine-uptime').html('<time title="'+i18n.t('boot_time')+': '+uptime.format('LLLL')+'">'+uptime.fromNow(true)+'</time>');
         } else {
             $('.machine-uptime').text(i18n.t('unavailable'));
         }
-    }).fail(function(jqXHR, textStatus, errorThrown) {
-        console.error('Error fetching machine data:', errorThrown);
+
+        // Get Mac icon, use the database one first and if that fails determine the current icon
+        if (data.img_url){
+            $('#apple_hardware_icon')
+              .attr('src', data.img_url)
+        } else {
+            $.getJSON(appUrl + '/module/machine/get_model_icon/' + serialNumber, function(data) {
+                $('#apple_hardware_icon')
+                  .attr('src', data['url'])
+            });
+        }
+
+        // Hide the refresh arrow if Apple Silicon Mac
+        if (data.cpu_arch == "arm64"){
+            $('.machine-refresh-desc').addClass('hidden');
+        }
     });
 });
-
-function updateMactrackerLink(mdesc) {
-    const uuid = window.mactracker_data[mdesc];
-    if (uuid) {
-        // Store the original machine description text
-        var originalText = $('.machine-machine_desc .machine-desc-text').text();
-        var colorCircle = $('#device-color-circle').html();
-        
-        $('.machine-machine_desc').html(
-            $('<div>', { 
-                class: 'machine-desc-text',
-                style: 'position: relative; display: inline-block;'
-            }).append(
-                $('<a>', {
-                    target: '_self',
-                    href: 'mactracker://' + uuid,
-                    title: 'Open this model in Mactracker',
-                    class: 'btn btn-default',
-                    style: 'padding-right: 25px;',
-                    text: originalText || mdesc
-                })
-            ).append(
-                $('<span>', {
-                    id: 'device-color-circle',
-                    style: 'position: absolute; top: 50%; right: 5px; transform: translateY(-50%);',
-                    html: colorCircle
-                })
-            )
-        );
-    }
-}
 
 $(document).on('appReady appUpdate', function(e, lang) {
     // Get reportdata
@@ -119,7 +59,7 @@ $(document).on('appReady appUpdate', function(e, lang) {
         $.each(data, function(prop, val){
             $('.reportdata-'+prop).text(val);
         });
-        
+
         // Registration date
         var msecs = moment(data.reg_timestamp * 1000);
         $('.reportdata-reg_date').html('<time title="'+msecs.format('LLLL')+'" >'+msecs.fromNow()+'</time>');
@@ -143,6 +83,5 @@ $(document).on('appReady appUpdate', function(e, lang) {
         $('.reportdata-archive_status').text(
             i18n.t('machine.status.' + machineStatus[$('.reportdata-archive_status').text()])
         );
-
     });
 });
